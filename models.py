@@ -1,4 +1,5 @@
 import random
+from config import *
 
 class Entity:
     def __init__(self, name, hp=100, **kwargs):
@@ -11,7 +12,6 @@ class Entity:
         return f"{self.name} is dead"
     
     def do_action(self, casino):
-        """Базовый метод действия, переопределяется в наследниках"""
         return f"{self.name} does nothing."
 
     def __repr__(self):
@@ -28,8 +28,8 @@ class AttackEntity(Entity):
         return f"{self.name} attacks {target.name} for {self.attack_power} damage!"
 
 class Goose(Entity):
-    def __init__(self, honk_volume=1, **kwargs):
-        super().__init__(**kwargs)
+    def __init__(self, name, honk_volume=1, **kwargs):
+        super().__init__(name=name, **kwargs)
         self.honk_volume = honk_volume
 
     def honk(self, target=None):
@@ -65,14 +65,14 @@ class HonkGoose(Goose):
     
     def mega_honk(self, player):
         if hasattr(player, 'panic_level'):
-            boost = 0.1 * self.honk_volume
+            boost = PANIC_MEGA_HONK_FACTOR * self.honk_volume
             player.panic_level = min(1.0, player.panic_level + boost)
             return f"{self.name} uses MEGA HONK! {player.name} panic: {player.panic_level:.2f}"
         return f"{self.name} tried to mega honk."
 
     def do_action(self, casino):
         target = casino.get_random_player()
-        if target and random.random() < 0.4: # 40% шанс на мега хонк
+        if target and random.random() < HONK_GOOSE_MEGA_CHANCE: 
             return casino.process_mega_honk(self, target)
         elif target:
             return casino.process_goose_honk(self, target)
@@ -92,26 +92,34 @@ class Player(AttackEntity):
         if self.balance < min_bet:
             return 0, None
             
-        # Риск зависит от паники: 0 паники = 5% банка, 1.0 паники = 100% банка
-        risk_pct = 0.05 + (self.panic_level * 0.95)
+        risk_pct = PLAYER_RISK_BASE + (self.panic_level * PLAYER_RISK_FACTOR)
         amount = int(self.balance * risk_pct)
         amount = max(min_bet, min(amount, max_bet))
         
-        # Тип ставки
-        if self.panic_level > 0.6:
-            bet_type = "number" # x35 (рискованно)
-        elif self.panic_level > 0.3:
-            bet_type = "dozen"  # x3
+        if self.panic_level > PANIC_THRESHOLD_MEDIUM:
+            bet_type = "number" 
+        elif self.panic_level > PANIC_THRESHOLD_LOW:
+            bet_type = "dozen" 
         else:
-            bet_type = "color"  # x2 (безопасно)
+            bet_type = "color"
             
         return amount, bet_type
 
     def do_action(self, casino):
+        if self.panic_level > PLAYER_RAGE_THRESHOLD and random.random() < PLAYER_RAGE_CHANCE:
+            target = casino.get_random_goose()
+            if target:
+                return casino.process_player_attack(self, target)
+
         amount, bet_type = self.bet()
         if amount > 0:
             return casino.process_bet(self, amount, bet_type)
-        return f"{self.name} skips turn (too poor or scared)."
+        
+        target = casino.get_random_goose()
+        if target:
+            return casino.process_player_attack(self, target)
+
+        return f"{self.name} skips turn."
 
 class Chip:
     def __init__(self, amount):

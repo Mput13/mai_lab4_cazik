@@ -1,3 +1,5 @@
+import logging
+
 class CasinoBalance(dict):
     """
     Словарь для хранения балансов с логированием изменений.
@@ -6,9 +8,9 @@ class CasinoBalance(dict):
         old_val = self.get(key)
         super().__setitem__(key, value)
         if old_val is not None:
-             print(f"[BALANCE LOG] {key}: {old_val} -> {value}")
+             logging.info(f"[BALANCE LOG] {key}: {old_val} -> {value}")
         else:
-             print(f"[BALANCE LOG] {key}: New Account -> {value}")
+             logging.info(f"[BALANCE LOG] {key}: New Account -> {value}")
 
 class EntityCollection(list):
     """
@@ -33,4 +35,3 @@ class PlayerCollection(EntityCollection):
 
 class GooseCollection(EntityCollection):
     pass
-
